@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +17,27 @@ from app.features import build_live_features
 from app.model import ModelService
 
 settings = get_settings()
+
+logger = logging.getLogger("sportsbet")
+if not logger.handlers:
+    handler = logging.StreamHandler()
+
+    class JsonLogFormatter(logging.Formatter):
+        def format(self, record: logging.LogRecord) -> str:
+            payload = {
+                "level": record.levelname,
+                "logger": record.name,
+                "message": record.getMessage(),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+            if hasattr(record, "context"):
+                payload["context"] = record.context
+            return json.dumps(payload)
+
+    handler.setFormatter(JsonLogFormatter())
+    logger.addHandler(handler)
+logger.setLevel(logging.INFO)
+
 app = FastAPI(title="Sports Betting MVP")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
@@ -25,7 +48,8 @@ historical_cache: dict[str, Any] = {"expires_at": datetime.min.replace(tzinfo=ti
 
 @app.on_event("startup")
 def startup_event() -> None:
-    model_service.load()
+    loaded = model_service.load()
+    logger.info("Application startup complete", extra={"context": {"model_loaded": loaded}})
 
 
 async def get_historical_df():
@@ -91,17 +115,36 @@ async def health() -> dict[str, str]:
 
 @app.get("/api/predictions")
 async def predictions(competition: str = Query(default=settings.default_competition)) -> JSONResponse:
+    competition = competition.strip().upper()
+    if not competition.isalnum() or len(competition) > 6:
+        raise HTTPException(status_code=422, detail="Invalid competition code.")
+
     now = datetime.now(timezone.utc)
     if cache["payload"] is not None and cache["expires_at"] > now and cache["payload"].get("competition") == competition:
+        logger.info("Returning cached predictions", extra={"context": {"competition": competition}})
         return JSONResponse(cache["payload"])
 
     try:
         payload = await build_predictions(competition)
+    except ValueError as exc:
+        logger.warning(
+            "Prediction request failed due to validation error",
+            extra={"context": {"competition": competition, "error": str(exc)}},
+        )
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        logger.exception(
+            "Prediction request failed unexpectedly",
+            extra={"context": {"competition": competition, "error": str(exc)}},
+        )
+        raise HTTPException(status_code=500, detail="Could not build predictions at this time.") from exc
 
     cache["payload"] = payload
     cache["expires_at"] = now + timedelta(seconds=settings.cache_ttl_seconds)
+    logger.info(
+        "Predictions generated",
+        extra={"context": {"competition": competition, "count": len(payload.get("predictions", []))}},
+    )
     return JSONResponse(payload)
 
 
@@ -110,4 +153,5 @@ async def train_model() -> dict[str, Any]:
     history_df = await get_historical_df()
     metrics = model_service.train(history_df)
     cache["expires_at"] = datetime.min.replace(tzinfo=timezone.utc)
+    logger.info("Model trained", extra={"context": {"metrics": metrics}})
     return {"status": "trained", "metrics": metrics}
