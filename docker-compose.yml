@@ -1,0 +1,22 @@
+services:
+  app:
+    build: .
+    container_name: sportsbet-app
+    env_file:
+      - .env
+    volumes:
+      - ./:/app
+    expose:
+      - "8000"
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: sportsbet-nginx
+    depends_on:
+      - app
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    restart: unless-stopped

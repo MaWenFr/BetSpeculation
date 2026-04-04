@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SportsBet MVP</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <div>
+        <h1>SportsBet MVP</h1>
+        <p>Real-time Over 2.5 probability engine for upcoming football fixtures.</p>
+      </div>
+      <div class="controls">
+        <label for="competition">Competition</label>
+        <select id="competition">
+          <option value="PL" selected>Premier League</option>
+          <option value="BL1">Bundesliga</option>
+          <option value="PD">La Liga</option>
+          <option value="SA">Serie A</option>
+          <option value="FL1">Ligue 1</option>
+        </select>
+        <button id="refreshBtn">Refresh now</button>
+      </div>
+    </header>
+
+    <section class="metrics" id="metrics"></section>
+    <section class="status" id="status">Loading predictions...</section>
+    <section>
+      <table>
+        <thead>
+          <tr>
+            <th>Kickoff UTC</th>
+            <th>Match</th>
+            <th>Probability</th>
+            <th>Signal</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
