@@ -67,4 +67,3 @@ curl http://localhost:8080/health
 - Add multiple leagues and automatic historical loaders
 - Add proper temporal backtesting reports
 - Add Redis cache and background jobs
-# BetSpeculation
